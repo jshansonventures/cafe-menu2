@@ -3,16 +3,24 @@ const REFRESH_INTERVAL = 60000;
 
 async function loadMenu() {
   try {
+    const activeMenu = (document.body.dataset.menu || '1').trim().toLowerCase();
     const response = await fetch(`${SHEET_CSV_URL}&t=${new Date().getTime()}`);
     const csvText = await response.text();
-    const rows = parseCSV(csvText).slice(1);
+    const allRows = parseCSV(csvText);
+    const headers = (allRows[0] || []).map(h => h.trim().toLowerCase());
+    const menuColIndex = headers.indexOf('menu');
+    const rows = allRows.slice(1);
+
+    const colEls = Array.from(document.querySelectorAll('.column'));
+    const maxCols = colEls.length || 3;
 
     const categories = {};
-    const images = { 
-      1: { top: [], middle: [], bottom: [] }, 
-      2: { top: [], middle: [], bottom: [] }, 
-      3: { top: [], middle: [], bottom: [] } 
-    };
+    const images = {};
+    for (let i = 1; i <= maxCols; i++) {
+      images[i] = { top: [], middle: [], bottom: [] };
+    }
+    const headerItems = [];
+    const footerItems = [];
 
     rows.forEach(row => {
       const type = (row[0] || '').trim().toLowerCase();
@@ -24,43 +32,54 @@ async function loadMenu() {
       const colRaw = parseInt((row[6] || '').trim(), 10);
       const pos = (row[7] || 'bottom').trim().toLowerCase();
 
+      const rowMenuRaw = menuColIndex !== -1 ? (row[menuColIndex] || '').trim().toLowerCase() : '';
+      const defaultMenus = (type === 'header' || type === 'footer') ? ['all'] : ['1'];
+      const rowMenus = rowMenuRaw ? rowMenuRaw.split(/[;|]+/).map(m => m.trim()) : defaultMenus;
+      if (!rowMenus.includes(activeMenu) && !rowMenus.includes('all')) return;
+
       const isAvailable = (availRaw === 'yes' || availRaw === 'true' || availRaw === '1' || (type === 'category' && availRaw === ''));
       if (!isAvailable) return;
 
-      if (type === 'category' && catName) {
+      const validCol = (colRaw >= 1 && colRaw <= maxCols) ? colRaw : null;
+
+      if (type === 'header') {
+        const text = itemOrUrl || catName;
+        if (text) headerItems.push({ title: text, description: desc });
+      } else if (type === 'footer') {
+        const text = itemOrUrl || catName;
+        if (text) footerItems.push({ title: text, description: desc });
+      } else if (type === 'category' && catName) {
         if (!categories[catName]) {
           categories[catName] = {
             name: catName,
             description: desc,
-            column: [1, 2, 3].includes(colRaw) ? colRaw : null,
+            column: validCol,
             items: []
           };
         } else {
           categories[catName].description = desc;
-          if ([1, 2, 3].includes(colRaw)) {
-            categories[catName].column = colRaw;
-          }
+          if (validCol) categories[catName].column = validCol;
         }
       } else if ((type === 'item' || type === 'note') && catName && itemOrUrl) {
         if (!categories[catName]) {
-          categories[catName] = { 
-            name: catName, 
-            description: '', 
-            column: [1, 2, 3].includes(colRaw) ? colRaw : null, 
-            items: [] 
+          categories[catName] = {
+            name: catName,
+            description: '',
+            column: validCol,
+            items: []
           };
-        } else if (!categories[catName].column && [1, 2, 3].includes(colRaw)) {
-          categories[catName].column = colRaw;
+        } else if (!categories[catName].column && validCol) {
+          categories[catName].column = validCol;
         }
-        categories[catName].items.push({ 
-          name: itemOrUrl, 
-          description: desc, 
-          price: type === 'note' ? '' : price 
+        categories[catName].items.push({
+          name: itemOrUrl,
+          description: desc,
+          price: type === 'note' ? '' : price
         });
       } else if (type === 'image' && itemOrUrl) {
-        const validCol = [1, 2, 3].includes(colRaw) ? colRaw : 1;
+        const targetCol = validCol || 1;
         const validPos = ['top', 'middle', 'bottom'].includes(pos) ? pos : 'bottom';
-        images[validCol][validPos].push(itemOrUrl);
+        images[targetCol][validPos].push(itemOrUrl);
       }
     });
 
@@ -68,15 +87,52 @@ async function loadMenu() {
       if (!cat.column) cat.column = 1;
     });
 
-    renderBoard(categories, images);
+    renderBanner('header-banner', headerItems);
+    renderBanner('footer-banner', footerItems);
+    renderBoard(categories, images, maxCols);
   } catch (error) {
     console.error('Error loading menu data:', error);
   }
 }
 
-function renderBoard(categories, images) {
-  [1, 2, 3].forEach(colNum => {
+function renderBanner(elementId, items) {
+  const bannerEl = document.getElementById(elementId);
+  if (!bannerEl) return;
+  bannerEl.innerHTML = '';
+
+  if (items.length === 0) {
+    bannerEl.style.display = 'none';
+    return;
+  }
+
+  items.forEach((item, idx) => {
+    if (idx > 0) {
+      const sep = document.createElement('span');
+      sep.className = 'banner-separator';
+      sep.textContent = '•';
+      bannerEl.appendChild(sep);
+    }
+
+    const titleSpan = document.createElement('span');
+    titleSpan.className = 'banner-title';
+    titleSpan.textContent = item.title;
+    bannerEl.appendChild(titleSpan);
+
+    if (item.description) {
+      const subSpan = document.createElement('span');
+      subSpan.className = 'banner-sub';
+      subSpan.textContent = item.description;
+      bannerEl.appendChild(subSpan);
+    }
+  });
+
+  bannerEl.style.display = 'flex';
+}
+
+function renderBoard(categories, images, maxCols) {
+  for (let colNum = 1; colNum <= maxCols; colNum++) {
     const colEl = document.getElementById(`col-${colNum}`);
+    if (!colEl) continue;
     colEl.innerHTML = '';
 
     if (images[colNum].top.length > 0) {
@@ -100,7 +156,7 @@ function renderBoard(categories, images) {
     if (images[colNum].bottom.length > 0) {
       colEl.appendChild(createImageGroup(images[colNum].bottom, 'slot-bottom'));
     }
-  });
+  }
 }
 
 function createCategoryEl(cat) {
