@@ -172,6 +172,18 @@ function renderBoard(categories, images, maxCols) {
   }
 }
 
+function appendMultilineDescription(container, text, className) {
+  const descEl = document.createElement('div');
+  descEl.className = className;
+  text.split(/\r?\n/).forEach(line => {
+    const lineEl = document.createElement('div');
+    lineEl.className = 'desc-line';
+    lineEl.textContent = line;
+    descEl.appendChild(lineEl);
+  });
+  container.appendChild(descEl);
+}
+
 function createCategoryEl(cat) {
   const catBlock = document.createElement('div');
   catBlock.className = 'category-block';
@@ -185,10 +197,7 @@ function createCategoryEl(cat) {
   header.appendChild(title);
 
   if (cat.description) {
-    const desc = document.createElement('div');
-    desc.className = 'category-description';
-    desc.textContent = cat.description;
-    header.appendChild(desc);
+    appendMultilineDescription(header, cat.description, 'category-description');
   }
 
   catBlock.appendChild(header);
@@ -216,10 +225,7 @@ function createCategoryEl(cat) {
     itemEl.appendChild(itemHeader);
 
     if (item.description) {
-      const descEl = document.createElement('div');
-      descEl.className = 'item-description';
-      descEl.textContent = item.description;
-      itemEl.appendChild(descEl);
+      appendMultilineDescription(itemEl, item.description, 'item-description');
     }
 
     catBlock.appendChild(itemEl);

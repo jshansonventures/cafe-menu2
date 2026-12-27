@@ -115,7 +115,6 @@ body {
   margin-top: 0.5vh;
   line-height: 1.25;
   text-transform: none;
-  white-space: pre-line;
 }
 
 .menu-item {
@@ -157,7 +156,11 @@ body {
   margin-top: 0.25vh;
   text-align: left;
   text-transform: none;
-  white-space: pre-line;
+}
+
+/* Spacing between intentional hard line breaks */
+.desc-line + .desc-line {
+  margin-top: 0.8vh;
 }
 
 .image-group {
