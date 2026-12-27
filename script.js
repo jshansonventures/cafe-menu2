@@ -108,6 +108,30 @@ async function loadMenu() {
   }
 }
 
+function appendFormattedText(container, text) {
+  const regex = /\[color=([^\]]+)\]([\s\S]*?)\[\/color\]/gi;
+  let lastIndex = 0;
+  let match;
+
+  while ((match = regex.exec(text)) !== null) {
+    if (match.index > lastIndex) {
+      container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+    }
+    const span = document.createElement('span');
+    const colorVal = match[1].trim();
+    if (/^(#[0-9a-fA-F]{3,8}|[a-zA-Z]+|rgb\([0-9,\s]+\))$/.test(colorVal)) {
+      span.style.color = colorVal;
+    }
+    span.textContent = match[2];
+    container.appendChild(span);
+    lastIndex = regex.lastIndex;
+  }
+
+  if (lastIndex < text.length) {
+    container.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+}
+
 function renderBanner(elementId, items) {
   const bannerEl = document.getElementById(elementId);
   if (!bannerEl) return;
@@ -128,13 +152,13 @@ function renderBanner(elementId, items) {
 
     const titleSpan = document.createElement('span');
     titleSpan.className = 'banner-title';
-    titleSpan.textContent = item.title;
+    appendFormattedText(titleSpan, item.title);
     bannerEl.appendChild(titleSpan);
 
     if (item.description) {
       const subSpan = document.createElement('span');
       subSpan.className = 'banner-sub';
-      subSpan.textContent = item.description;
+      appendFormattedText(subSpan, item.description);
       bannerEl.appendChild(subSpan);
     }
   });
@@ -178,7 +202,7 @@ function appendMultilineDescription(container, text, className) {
   text.split(/\r?\n/).forEach(line => {
     const lineEl = document.createElement('div');
     lineEl.className = 'desc-line';
-    lineEl.textContent = line;
+    appendFormattedText(lineEl, line);
     descEl.appendChild(lineEl);
   });
   container.appendChild(descEl);
