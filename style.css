@@ -44,6 +44,7 @@ body {
   font-style: italic;
   font-weight: 400;
   color: #e6f7f7;
+  white-space: pre-line;
 }
 
 .banner-separator {
@@ -114,6 +115,7 @@ body {
   margin-top: 0.5vh;
   line-height: 1.25;
   text-transform: none;
+  white-space: pre-line;
 }
 
 .menu-item {
@@ -155,6 +157,7 @@ body {
   margin-top: 0.25vh;
   text-align: left;
   text-transform: none;
+  white-space: pre-line;
 }
 
 .image-group {
