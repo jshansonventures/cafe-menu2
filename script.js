@@ -3,13 +3,17 @@ const REFRESH_INTERVAL = 60000;
 
 async function loadMenu() {
   try {
-    const activeMenu = (document.body.dataset.menu || '1').trim().toLowerCase();
+    const activeMenu = String(document.body.getAttribute('data-menu') || '1').trim().toLowerCase();
     const response = await fetch(`${SHEET_CSV_URL}&t=${new Date().getTime()}`);
     const csvText = await response.text();
     const allRows = parseCSV(csvText);
-    const headers = (allRows[0] || []).map(h => h.trim().toLowerCase());
-    const menuColIndex = headers.indexOf('menu');
-    const rows = allRows.slice(1);
+
+    let headerRowIndex = allRows.findIndex(r => r.some(cell => cell.trim().toLowerCase() === 'type'));
+    if (headerRowIndex === -1) headerRowIndex = 0;
+
+    const headers = (allRows[headerRowIndex] || []).map(h => h.replace(/^\uFEFF/, '').trim().toLowerCase());
+    const menuColIndex = headers.findIndex(h => h === 'menu' || h.startsWith('menu'));
+    const rows = allRows.slice(headerRowIndex + 1);
 
     const colEls = Array.from(document.querySelectorAll('.column'));
     const maxCols = colEls.length || 3;
@@ -23,6 +27,8 @@ async function loadMenu() {
     const footerItems = [];
 
     rows.forEach(row => {
+      if (!row || row.every(cell => !cell.trim())) return;
+
       const type = (row[0] || '').trim().toLowerCase();
       const catName = (row[1] || '').trim();
       const itemOrUrl = (row[2] || '').trim();
@@ -32,10 +38,17 @@ async function loadMenu() {
       const colRaw = parseInt((row[6] || '').trim(), 10);
       const pos = (row[7] || 'bottom').trim().toLowerCase();
 
-      const rowMenuRaw = menuColIndex !== -1 ? (row[menuColIndex] || '').trim().toLowerCase() : '';
-      const defaultMenus = (type === 'header' || type === 'footer') ? ['all'] : ['1'];
-      const rowMenus = rowMenuRaw ? rowMenuRaw.split(/[;|]+/).map(m => m.trim()) : defaultMenus;
-      if (!rowMenus.includes(activeMenu) && !rowMenus.includes('all')) return;
+      const rawMenuCell = menuColIndex !== -1 ? (row[menuColIndex] || '') : (row[8] || '');
+      const rowMenuClean = String(rawMenuCell).trim().toLowerCase();
+
+      if (type === 'header' || type === 'footer') {
+        const bannerMenus = rowMenuClean ? rowMenuClean.split(/[,;|\s]+/).filter(Boolean) : ['all'];
+        if (!bannerMenus.includes(activeMenu) && !bannerMenus.includes('all')) return;
+      } else {
+        if (!rowMenuClean) return;
+        const rowMenus = rowMenuClean.split(/[,;|\s]+/).filter(Boolean);
+        if (!rowMenus.includes(activeMenu) && !rowMenus.includes('all')) return;
+      }
 
       const isAvailable = (availRaw === 'yes' || availRaw === 'true' || availRaw === '1' || (type === 'category' && availRaw === ''));
       if (!isAvailable) return;
